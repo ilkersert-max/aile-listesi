@@ -1,0 +1,10 @@
+{
+  "name": "aile-alisveris-listesi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aile bireyleri için ortak alışveriş listesi",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
