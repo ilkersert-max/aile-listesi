@@ -54,6 +54,7 @@ function ensureSchema(env) {
         )`
       ),
     ]).then(async () => {
+      // Eski tablolarda eksik sütunları ekle.
       const alters = [
         "ALTER TABLE items ADD COLUMN category TEXT NOT NULL DEFAULT ''",
         'ALTER TABLE items ADD COLUMN pieces INTEGER NOT NULL DEFAULT 1',
@@ -68,13 +69,15 @@ function ensureSchema(env) {
         try {
           await env.DB.prepare(sql).run();
         } catch {
+          // Sütun zaten var.
         }
       }
+      // Aynı cihazın eski duplicate aboneliklerini temizle (en yenisi kalır).
       try {
         await env.DB.prepare(
           'DELETE FROM push_subscriptions WHERE rowid NOT IN (SELECT MAX(rowid) FROM push_subscriptions GROUP BY CASE WHEN device = "" THEN endpoint ELSE device END)'
         ).run();
-      } catch { }
+      } catch { /* yoksay */ }
     }).catch((err) => {
       schemaReady = null;
       throw err;
@@ -115,6 +118,7 @@ function cleanPieces(value) {
   return Math.max(1, Math.min(99, n));
 }
 
+// Fiyat: 0 ile 99999 TL arası, kuruş hassasiyetinde.
 function cleanPrice(value) {
   const s = String(value ?? '').replace(',', '.').trim();
   if (!s) return 0;
@@ -123,6 +127,7 @@ function cleanPrice(value) {
   return Math.round(Math.min(99999, n) * 100) / 100;
 }
 
+// Sık alınan ürünler: ortak listelere eklenen ürünler sayılır (özel listeler sayılmaz).
 function freqKey(name) {
   return clean(name, 80).toLocaleLowerCase('tr-TR');
 }
@@ -132,6 +137,7 @@ function freqStmt(env, name, cat, now) {
   ).bind(freqKey(name), clean(name, 80), cleanCat(cat), now);
 }
 
+// Ailenin ortak "Genel liste"si her zaman vardır (kod: GENEL1).
 const GENERAL_CODE = 'GENEL1';
 async function ensureGeneralList(env) {
   const now = Date.now();
@@ -180,6 +186,7 @@ async function loadList(env, code) {
   };
 }
 
+// İsteği yapan cihaz ve ad (bildirimi yapan cihaza bildirim gitmesin diye).
 function actor(request) {
   let name = '';
   try {
@@ -204,6 +211,7 @@ async function notifyOthers(env, excludeDevice, payload) {
   } catch (e) {
     return [{ error: 'db: ' + String(e && e.message || e) }];
   }
+  // Aynı cihazın birden fazla eski aboneliği varsa sadece en yenisini kullan (spam önle).
   const byDevice = new Map();
   const deduped = [];
   for (const s of rows) {
@@ -217,7 +225,7 @@ async function notifyOthers(env, excludeDevice, payload) {
   for (const s of deduped) {
     if (excludeDevice && s.device === excludeDevice) continue;
     let host = '';
-    try { host = new URL(s.endpoint).hostname; } catch { }
+    try { host = new URL(s.endpoint).hostname; } catch { /* yoksay */ }
     let status = 0;
     try {
       status = await sendPush(keys, { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload);
@@ -228,7 +236,7 @@ async function notifyOthers(env, excludeDevice, payload) {
     if (status === 404 || status === 410) {
       try {
         await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(s.endpoint).run();
-      } catch { }
+      } catch { /* yoksay */ }
     }
   }
   return out;
@@ -236,29 +244,33 @@ async function notifyOthers(env, excludeDevice, payload) {
 
 async function handleApi(request, env, pathname, ctx) {
   await ensureSchema(env);
-  const parts = pathname.split('/').filter(Boolean);
+  const parts = pathname.split('/').filter(Boolean); // api, lists, :code, items, :id
   const method = request.method;
 
+  // GET /api/push/key — tarayıcının abone olurken kullanacağı genel anahtar
   if (method === 'GET' && parts.length === 3 && parts[1] === 'push' && parts[2] === 'key') {
     const keys = vapidKeys(env);
     return json({ key: keys ? keys.publicKey : '' });
   }
 
+  // GET /api/push/cleanup-apple — geçici: tüm Apple aboneliklerini sil (yeniden kayıt için)
   if (method === 'GET' && parts.length === 3 && parts[1] === 'push' && parts[2] === 'cleanup-apple') {
     await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint LIKE '%web.push.apple.com%'").run();
     return json({ ok: true });
   }
 
+  // GET /api/push/debug — geçici tanı: kayıtlı abonelikleri listele
   if (method === 'GET' && parts.length === 3 && parts[1] === 'push' && parts[2] === 'debug') {
     const r = await env.DB.prepare('SELECT endpoint, device, created_at FROM push_subscriptions ORDER BY created_at DESC').all();
     const rows = (r.results || []).map((s) => {
       let host = '';
-      try { host = new URL(s.endpoint).hostname; } catch { }
+      try { host = new URL(s.endpoint).hostname; } catch { /* yoksay */ }
       return { host, device: s.device, created_at: s.created_at };
     });
     return json({ count: rows.length, rows });
   }
 
+  // POST /api/push/subscribe — cihazın bildirim aboneliğini kaydet
   if (method === 'POST' && parts.length === 3 && parts[1] === 'push' && parts[2] === 'subscribe') {
     const body = await readBody(request);
     const sub = body.subscription || {};
@@ -273,6 +285,7 @@ async function handleApi(request, env, pathname, ctx) {
     return json({ subscribed: true });
   }
 
+  // POST /api/push/unsubscribe — bildirimi kapat
   if (method === 'POST' && parts.length === 3 && parts[1] === 'push' && parts[2] === 'unsubscribe') {
     const body = await readBody(request);
     const endpoint = typeof body.endpoint === 'string' ? body.endpoint.slice(0, 1024) : '';
@@ -280,6 +293,7 @@ async function handleApi(request, env, pathname, ctx) {
     return json({ subscribed: false });
   }
 
+  // POST /api/push/test — bu cihaza test bildirimi gönder (tanı için)
   if (method === 'POST' && parts.length === 3 && parts[1] === 'push' && parts[2] === 'test') {
     const who = actor(request);
     const keys = vapidKeys(env);
@@ -288,6 +302,7 @@ async function handleApi(request, env, pathname, ctx) {
     try {
       const r = await env.DB.prepare('SELECT endpoint, p256dh, auth, device, created_at FROM push_subscriptions WHERE device = ?').bind(who.device).all();
       rows = r.results || [];
+      // Aynı cihazın birden fazla eski aboneliği varsa sadece en yenisini test et.
       const byDevice = new Map();
       for (const s of rows) {
         const prev = byDevice.get(s.device || s.endpoint);
@@ -301,12 +316,12 @@ async function handleApi(request, env, pathname, ctx) {
     const out = [];
     for (const s of rows) {
       let host = '';
-      try { host = new URL(s.endpoint).hostname; } catch { }
+      try { host = new URL(s.endpoint).hostname; } catch { /* yoksay */ }
       try {
         const status = await sendPush(keys, { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, { title: '🛒 Genel liste', body: 'Ilker ekledi: TestNotify', url: '/?liste=GENEL1', tag: 'GENEL1:testnotify' });
         out.push({ host, status });
         if (status === 404 || status === 410) {
-          try { await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(s.endpoint).run(); } catch { }
+          try { await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(s.endpoint).run(); } catch { /* yoksay */ }
         }
       } catch (e) {
         out.push({ host, error: String(e && e.message || e) });
@@ -315,6 +330,7 @@ async function handleApi(request, env, pathname, ctx) {
     return json({ ok: true, results: out });
   }
 
+  // GET /api/frequent — en sık eklenen ürünler
   if (method === 'GET' && parts.length === 2 && parts[1] === 'frequent') {
     const { results } = await env.DB.prepare(
       'SELECT name, cat, count FROM frequent ORDER BY count DESC, last_at DESC LIMIT 10'
@@ -322,6 +338,8 @@ async function handleApi(request, env, pathname, ctx) {
     return json({ items: (results || []).map((r) => ({ name: r.name, cat: r.cat, count: r.count })) });
   }
 
+  // GET /api/lists?device=...
+  // Ortak listeler herkese; özel listeler yalnız sahibi olan cihaza görünür.
   if (method === 'GET' && parts.length === 2 && parts[1] === 'lists') {
     const device = clean(new URL(request.url).searchParams.get('device'), 64);
     await ensureGeneralList(env);
@@ -364,6 +382,7 @@ async function handleApi(request, env, pathname, ctx) {
     return json({ lists });
   }
 
+  // POST /api/lists
   if (method === 'POST' && parts.length === 2 && parts[1] === 'lists') {
     const body = await readBody(request);
     const title = clean(body.title, 60) || 'Aile Alışveriş Listesi';
@@ -385,6 +404,7 @@ async function handleApi(request, env, pathname, ctx) {
     return json({ error: 'Kod üretilemedi. Tekrar dene.' }, 500);
   }
 
+  // POST /api/lists/restore — yanlışlıkla silinen listeyi geri al
   if (method === 'POST' && parts.length === 3 && parts[2] === 'restore') {
     const body = await readBody(request);
     const rcode = String(body.code || '').trim().toUpperCase();
@@ -426,6 +446,7 @@ async function handleApi(request, env, pathname, ctx) {
     if (method === 'GET' && code === GENERAL_CODE) await ensureGeneralList(env);
     const list = await loadList(env, code);
 
+    // GET /api/lists/:code
     if (method === 'GET' && parts.length === 3) {
       if (!list) return json({ error: 'Liste bulunamadı.' }, 404);
       return json(list);
@@ -433,6 +454,7 @@ async function handleApi(request, env, pathname, ctx) {
 
     if (!list) return json({ error: 'Liste bulunamadı.' }, 404);
 
+    // PATCH /api/lists/:code — ad ve/veya ortak/özel durumu
     if (method === 'PATCH' && parts.length === 3) {
       const body = await readBody(request);
       const sets = [];
@@ -464,6 +486,7 @@ async function handleApi(request, env, pathname, ctx) {
       return json(await loadList(env, code));
     }
 
+    // DELETE /api/lists/:code — listeyi ve maddelerini sil
     if (method === 'DELETE' && parts.length === 3) {
       if (code === GENERAL_CODE) {
         return json({ error: 'Genel liste silinemez. Maddeleri tek tek silebilirsin.' }, 400);
@@ -482,11 +505,13 @@ async function handleApi(request, env, pathname, ctx) {
       return json({ deleted: true, code });
     }
 
+    // POST /api/lists/:code/items
     if (method === 'POST' && parts.length === 4 && parts[3] === 'items') {
       const body = await readBody(request);
       const name = clean(body.name, 80);
       if (!name) return json({ error: 'Ürün adı boş olamaz.' }, 400);
       const now = Date.now();
+      // İstemci kendi geçici kimliğini gönderebilir (çevrimdışı eklenen ürünler için).
       const rawId = String(body.id || '').trim();
       const id = /^[A-Za-z0-9_-]{8,64}$/.test(rawId) ? rawId : crypto.randomUUID();
       await env.DB.prepare(
@@ -512,6 +537,7 @@ async function handleApi(request, env, pathname, ctx) {
       return json(saved, 201);
     }
 
+    // POST /api/lists/:code/copy — başka listedeki ürünleri bu listeye kopyala
     if (method === 'POST' && parts.length === 4 && parts[3] === 'copy') {
       const body = await readBody(request);
       const from = String(body.from || '').trim().toUpperCase();
@@ -548,6 +574,7 @@ async function handleApi(request, env, pathname, ctx) {
       return json({ ...(await loadList(env, code)), copied: added }, 201);
     }
 
+    // POST /api/lists/:code/clear-done
     if (method === 'POST' && parts.length === 4 && parts[3] === 'clear-done') {
       const now = Date.now();
       await env.DB.batch([
@@ -557,6 +584,7 @@ async function handleApi(request, env, pathname, ctx) {
       return json(await loadList(env, code));
     }
 
+    // PATCH or DELETE /api/lists/:code/items/:id
     if (parts.length === 5 && parts[3] === 'items') {
       const id = parts[4];
       const existing = await env.DB.prepare('SELECT id, name, assignee, done FROM items WHERE id = ? AND code = ?').bind(id, code).first();
