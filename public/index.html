@@ -2,92 +2,180 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f6f3ec">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#2f7d4f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Aile Listesi">
   <title>Aile Listesi</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('aile.theme');
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <main class="wrap">
     <section id="home" hidden>
-      <div class="hero">
-        <div class="logo" aria-hidden="true">🛒</div>
-        <h1>Aile Listesi</h1>
-        <p>Tek bir alışveriş listesi. Sen ekle, evdekiler markette işaretlesin.</p>
-      </div>
-
-      <div class="card">
-        <h2>Yeni liste oluştur</h2>
-        <label for="create-title">Listenin adı</label>
-        <input id="create-title" maxlength="60" placeholder="Örn. Haftalık market" autocomplete="off">
-        <button id="create-btn" class="btn primary" type="button">Liste oluştur</button>
-        <p id="create-error" class="error" hidden></p>
-      </div>
-
-      <div class="card">
-        <h2>Kod ile katıl</h2>
-        <label for="join-code">Aile üyenden aldığın 6 haneli kod</label>
-        <input id="join-code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC123">
-        <button id="join-btn" class="btn" type="button">Katıl</button>
-        <p id="join-error" class="error" hidden></p>
-      </div>
-
-      <p class="foot">Listeye erişimi olan herkes madde ekleyebilir ve alındı olarak işaretleyebilir. Kodu sadece ailene ver.</p>
-    </section>
-
-    <section id="list-view" hidden>
-      <header class="top">
-        <a class="home-btn" href="/" aria-label="Ana sayfa" title="Ana sayfa">🛒</a>
-        <div class="top-main">
-          <h1 id="list-title"></h1>
-          <p class="sub">Ortak alışveriş listesi</p>
+      <header class="brand">
+        <div class="brand-icon" aria-hidden="true">🛒</div>
+        <div class="brand-text">
+          <h1>Aile Listesi</h1>
+          <p class="brand-sub">Ortak alışveriş listesi</p>
         </div>
+        <button id="theme-btn" class="icon-btn theme-btn" type="button" aria-label="Karanlık temaya geç" title="Temayı değiştir">🌙</button>
+      </header>
+      <div class="home-actions">
+        <button id="new-list-btn" class="btn primary big" type="button">+ Yeni liste</button>
+        <button id="join-list-btn" class="btn big" type="button">Kod ile katıl</button>
+      </div>
+      <h2 class="section-title">Aile listeleri</h2>
+      <div id="home-lists" class="list-cards"></div>
+      <p id="home-empty" class="empty">Henüz liste yok.<br>"Yeni liste" ile başla. Oluşturduğun liste ailenle ortak olur.</p>
+      <button id="archive-toggle" class="tool-btn archive-toggle" type="button" aria-expanded="false" hidden></button>
+      <div id="archive-lists" class="list-cards archive-lists" hidden></div>
+    </section>
+    <section id="list-view" hidden>
+      <header class="app-bar">
+        <button id="back-btn" class="icon-btn back" type="button" aria-label="Aile listeleri" title="Aile listeleri">←</button>
+        <div class="app-bar-main">
+          <h1 id="list-title"></h1>
+          <button id="me-btn" class="me-chip" type="button" title="Adını değiştir" aria-label="Adını değiştir">👤 <span id="me-name"></span></button>
+        </div>
+        <button id="copy-link" class="icon-btn" type="button" aria-label="Bağlantıyı paylaş" title="Bağlantıyı paylaş">🔗</button>
         <button id="edit-title" class="icon-btn" type="button" aria-label="Liste adını değiştir" title="Liste adını değiştir">✏️</button>
       </header>
-
-      <div class="card slim share">
-        <div class="share-info">
-          <span class="label">Liste kodu</span>
-          <strong id="list-code" class="code"></strong>
-        </div>
-        <button id="copy-link" class="btn small" type="button">🔗 Bağlantıyı kopyala</button>
+      <div class="progress-row">
+        <div class="progress"><span id="progress-bar"></span></div>
+        <span id="progress-text" class="progress-text"></span>
       </div>
-
-      <div class="card slim">
-        <label for="me">Sen kimsin?</label>
-        <input id="me" maxlength="24" placeholder="Örn. Anne, Ali" autocomplete="off">
+      <div class="code-row">
+        <span class="label">Liste kodu</span>
+        <strong id="list-code" class="code"></strong>
+        <button id="privacy-btn" class="privacy-btn" type="button"></button>
       </div>
-
-      <form id="add-form" class="card add">
-        <div class="add-row">
-          <input id="add-name" maxlength="80" placeholder="Ürün ekle (Örn. Süt)" autocomplete="off" enterkeyhint="done">
-          <input id="add-qty" maxlength="24" placeholder="Miktar (2 lt)" autocomplete="off" enterkeyhint="done">
-        </div>
-        <button class="btn primary" type="submit">+ Listeye ekle</button>
-      </form>
-
-      <section class="group">
-        <div class="group-head">
-          <h2>Alınacaklar</h2>
-          <span id="open-count" class="pill">0</span>
-        </div>
-        <ul id="open-list" class="items"></ul>
-        <p id="open-empty" class="empty">Liste boş. Yukarıdan ilk maddeyi ekle. 🧺</p>
-      </section>
-
-      <section id="done-section" class="group" hidden>
-        <div class="group-head">
-          <h2>Alınanlar</h2>
-          <span id="done-count" class="pill muted">0</span>
+      <div id="offline-note" class="offline-note" hidden></div>
+      <div id="price-summary" class="price-summary" hidden></div>
+      <div id="frequent-wrap" hidden>
+        <div class="market-label">Sık alınanlar · dokun, ekle</div>
+        <div id="frequent-row" class="frequent-row" role="group" aria-label="Sık alınan ürünler"></div>
+      </div>
+      <div class="list-tools">
+        <button id="group-toggle" class="tool-btn" type="button">🗂 Kategoriye göre</button>
+        <button id="copy-history" class="tool-btn" type="button">📋 Geçmişten kopyala</button>
+        <button id="share-wa" class="tool-btn wa-btn" type="button">📲 WhatsApp'a gönder</button>
+        <button id="push-btn" class="tool-btn push-btn" type="button" hidden>🔔 Bildirimleri aç</button>
+        <button id="push-test-btn" class="tool-btn push-btn" type="button" hidden>🔔 Test bildirimi</button>
+      </div>
+      <div id="open-empty" class="empty" hidden>Liste boş. Aşağıdan ilk maddeyi ekle. 🧺</div>
+      <div id="items-area"></div>
+      <section id="done-section" hidden>
+        <div id="done-toggle" class="cat-head done-head" role="button" tabindex="0" aria-expanded="false" aria-label="Alınanları aç veya kapat">
+          <span id="done-chevron" class="done-chevron">▸</span>
+          <span class="cat-emoji">✅</span>
+          <span class="cat-name">Alınanlar</span>
+          <span id="done-count" class="cat-count">0</span>
           <button id="clear-done" class="link-btn" type="button">Temizle</button>
         </div>
-        <ul id="done-list" class="items"></ul>
+        <ul id="done-list" class="items done-items" hidden></ul>
       </section>
+      <div class="danger-zone">
+        <button id="delete-list" class="link-btn danger-link" type="button">🗑 Listeyi sil</button>
+      </div>
     </section>
   </main>
-
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <form id="add-form" class="add-bar" autocomplete="off" hidden>
+    <div id="suggest" class="suggest" hidden></div>
+    <input id="add-name" maxlength="80" placeholder="Ürün ekle (Örn. Süt)" enterkeyhint="done">
+    <select id="add-market" class="add-market" aria-label="Ürünün marketi" title="Ürünün marketi"></select>
+    <input id="add-qty" maxlength="24" placeholder="Not" enterkeyhint="done">
+    <button class="add-btn" type="submit" aria-label="Listeye ekle">+</button>
+  </form>
+  <dialog id="create-dialog" class="dialog">
+    <form id="create-form">
+      <h2>Yeni liste</h2>
+      <p>Listeye bir ad ver. Örn. Haftalık market.</p>
+      <input id="create-title" maxlength="60" placeholder="Listenin adı" autocomplete="off">
+      <label class="check-row">
+        <input id="create-private" type="checkbox">
+        <span>Özel liste<small>Sadece sen görürsün. Aile listelerinde görünmez.</small></span>
+      </label>
+      <p id="create-error" class="error" hidden></p>
+      <button id="create-submit" class="btn primary" type="submit">Oluştur</button>
+      <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
+    </form>
+  </dialog>
+  <dialog id="join-dialog" class="dialog">
+    <form id="join-form">
+      <h2>Kod ile katıl</h2>
+      <p>Aile üyenden aldığın 6 haneli kodu yaz.</p>
+      <input id="join-code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC123">
+      <p id="join-error" class="error" hidden></p>
+      <button id="join-submit" class="btn primary" type="submit">Katıl</button>
+      <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
+    </form>
+  </dialog>
+  <dialog id="history-dialog" class="dialog">
+    <form method="dialog">
+      <h2>Geçmiş listeden kopyala</h2>
+      <p>Bir liste seç. Alınacak ürünler bu listeye eklenir.</p>
+      <div id="history-options" class="history-options"></div>
+      <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
+    </form>
+  </dialog>
+  <dialog id="market-dialog" class="dialog">
+    <form method="dialog">
+      <h2>Hangi market?</h2>
+      <p id="market-item-name"></p>
+      <div id="market-options" class="market-options"></div>
+      <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
+    </form>
+  </dialog>
+  <dialog id="price-dialog" class="dialog">
+    <form id="price-form">
+      <h2>Fiyat</h2>
+      <p id="price-item-name"></p>
+      <input id="price-input" type="text" inputmode="decimal" maxlength="10" placeholder="Örn. 24,50" autocomplete="off">
+      <p class="hint">Boş bırakırsan fiyat silinir. Tutar adetle çarpılır.</p>
+      <p id="price-error" class="error" hidden></p>
+      <button class="btn primary" type="submit">Kaydet</button>
+      <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
+    </form>
+  </dialog>
+  <dialog id="assign-dialog" class="dialog">
+    <form id="assign-form">
+      <h2>Kime alınacak?</h2>
+      <p id="assign-item-name"></p>
+      <input id="assign-input" maxlength="24" placeholder="Örn. Ali" autocomplete="off">
+      <div id="assign-options" class="people-options"></div>
+      <p class="hint">Boş bırakırsan atama kalkar.</p>
+      <button class="btn primary" type="submit">Kaydet</button>
+      <button id="assign-clear" class="btn ghost" type="button">Atamayı kaldır</button>
+      <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
+    </form>
+  </dialog>
+  <dialog id="name-dialog" class="dialog">
+    <form id="name-form">
+      <h2>Adın ne?</h2>
+      <p>Eklediğin maddelerde bu ad görünür. Bir kez yazman yeter.</p>
+      <input id="name-input" maxlength="24" placeholder="Örn. Anne, Ali" autocomplete="off">
+      <p id="name-error" class="error" hidden></p>
+      <button class="btn primary" type="submit">Kaydet</button>
+      <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-msg"></span>
+    <button id="toast-action" class="toast-btn" type="button" hidden></button>
+  </div>
   <script src="/app.js"></script>
 </body>
 </html>
