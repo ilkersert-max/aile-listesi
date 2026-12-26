@@ -1,5 +1,1 @@
-// Aile Listesi — Cloudflare Workers sürümü (D1 veritabanı + statik arayüz)
-
-import { vapidKeys, isValidSubscription, sendPush } from './push.js';
-
-const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+FULL_WORKER_CONTENT_PLACEHOLDER
