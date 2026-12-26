@@ -33,6 +33,7 @@ function isB64u(s, size) {
   }
 }
 
+// Yalnız bilinen push servis adreslerine gönderim yapılır.
 export function isValidSubscription(sub) {
   if (!sub || typeof sub !== 'object') return false;
   const endpoint = sub.endpoint;
@@ -45,6 +46,7 @@ export function isValidSubscription(sub) {
   }
   if (u.protocol !== 'https:') return false;
   const h = u.hostname.toLowerCase();
+  // Chrome bazen jmt17.google.com gibi Google adresleri kullanır; yol /fcm/send/ olmalı.
   const googlePush = (h === 'google.com' || h.endsWith('.google.com')) && u.pathname.startsWith('/fcm/send/');
   const hostOk = googlePush
     || PUSH_HOSTS.some((d) => h === d || h.endsWith('.' + d))
@@ -55,6 +57,7 @@ export function isValidSubscription(sub) {
   return isB64u(keys.p256dh, 65) && isB64u(keys.auth, 16);
 }
 
+// Sunucudaki gizli anahtardan (VAPID_KEY, JWK JSON) genel anahtarı üretir.
 export function vapidKeys(env) {
   if (!env || !env.VAPID_KEY) return null;
   try {
@@ -122,7 +125,7 @@ export async function encryptPayload(uaPublicBytes, authSecret, payloadBytes) {
 
   const plain = new Uint8Array(payloadBytes.length + 1);
   plain.set(payloadBytes, 0);
-  plain[payloadBytes.length] = 2;
+  plain[payloadBytes.length] = 2; // son kayıt işareti
   const ct = new Uint8Array(await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv: nonce, additionalData: header, tagLength: 128 },
     aesKey,
