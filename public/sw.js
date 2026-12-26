@@ -23,6 +23,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Sayfa açılışları: önce ağ, olmazsa önbellekteki kabuk.
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
@@ -36,6 +37,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Statik dosyalar: önce ağ, olmazsa önbellek.
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -47,6 +49,7 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+// Push bildirimi geldi
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -61,9 +64,11 @@ self.addEventListener('push', (event) => {
     icon: '/icon-192.png',
     data: { url: data.url || '/' },
   };
+  // iOS'ta her push görünür bir bildirimle sonuçlanmalı.
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+// Bildirime dokununca listeyi aç
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const rel = (event.notification.data && event.notification.data.url) || '/';
