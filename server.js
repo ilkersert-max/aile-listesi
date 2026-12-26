@@ -24,6 +24,12 @@ function save() {
 }
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CAT_IDS = new Set(['produce', 'dairy', 'meat', 'bakery', 'pantry', 'drinks', 'snacks', 'cleaning', 'other']);
+
+function cleanCat(value) {
+  const v = String(value ?? '').trim();
+  return CAT_IDS.has(v) ? v : 'other';
+}
 
 function newCode() {
   for (;;) {
@@ -116,10 +122,9 @@ function findList(code) {
 }
 
 async function handleApi(req, res, pathname) {
-  const parts = pathname.split('/').filter(Boolean); // api, lists, :code, items, :id
+  const parts = pathname.split('/').filter(Boolean);
   const method = req.method;
 
-  // POST /api/lists
   if (method === 'POST' && parts.length === 2 && parts[1] === 'lists') {
     const body = await readBody(req);
     const code = newCode();
@@ -140,7 +145,6 @@ async function handleApi(req, res, pathname) {
   if (parts[1] === 'lists' && code && /^[A-Z0-9]{6}$/.test(code)) {
     const list = findList(code);
 
-    // GET /api/lists/:code
     if (method === 'GET' && parts.length === 3) {
       if (!list) return json(res, 404, { error: 'Liste bulunamadı.' });
       return json(res, 200, list);
@@ -148,7 +152,6 @@ async function handleApi(req, res, pathname) {
 
     if (!list) return json(res, 404, { error: 'Liste bulunamadı.' });
 
-    // PATCH /api/lists/:code
     if (method === 'PATCH' && parts.length === 3) {
       const body = await readBody(req);
       const title = clean(body.title, 60);
@@ -159,7 +162,6 @@ async function handleApi(req, res, pathname) {
       return json(res, 200, list);
     }
 
-    // POST /api/lists/:code/items
     if (method === 'POST' && parts.length === 4 && parts[3] === 'items') {
       const body = await readBody(req);
       const name = clean(body.name, 80);
@@ -169,6 +171,7 @@ async function handleApi(req, res, pathname) {
         name,
         qty: clean(body.qty, 24),
         by: clean(body.by, 24) || 'Aile üyesi',
+        category: cleanCat(body.category),
         done: false,
         createdAt: Date.now(),
         doneAt: null,
@@ -178,7 +181,6 @@ async function handleApi(req, res, pathname) {
       return json(res, 201, list);
     }
 
-    // POST /api/lists/:code/clear-done
     if (method === 'POST' && parts.length === 4 && parts[3] === 'clear-done') {
       list.items = list.items.filter((i) => !i.done);
       touch(list);
@@ -186,7 +188,6 @@ async function handleApi(req, res, pathname) {
       return json(res, 200, list);
     }
 
-    // PATCH or DELETE /api/lists/:code/items/:id
     if (parts.length === 5 && parts[3] === 'items') {
       const idx = list.items.findIndex((i) => i.id === parts[4]);
       if (idx === -1) return json(res, 404, { error: 'Madde bulunamadı.' });
@@ -204,6 +205,7 @@ async function handleApi(req, res, pathname) {
           item.name = name;
         }
         if (body.qty !== undefined) item.qty = clean(body.qty, 24);
+        if (body.category !== undefined) item.category = cleanCat(body.category);
         touch(list);
         save();
         return json(res, 200, list);
