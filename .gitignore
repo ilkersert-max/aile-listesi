@@ -4,3 +4,4 @@ server.log
 server.pid
 *.tmp
 .DS_Store
+.secret/
