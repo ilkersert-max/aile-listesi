@@ -24,6 +24,7 @@
 </head>
 <body>
   <main class="wrap">
+    <!-- Ana ekran: listeler -->
     <section id="home" hidden>
       <header class="brand">
         <div class="brand-icon" aria-hidden="true">🛒</div>
@@ -33,16 +34,20 @@
         </div>
         <button id="theme-btn" class="icon-btn theme-btn" type="button" aria-label="Karanlık temaya geç" title="Temayı değiştir">🌙</button>
       </header>
+
       <div class="home-actions">
         <button id="new-list-btn" class="btn primary big" type="button">+ Yeni liste</button>
         <button id="join-list-btn" class="btn big" type="button">Kod ile katıl</button>
       </div>
+
       <h2 class="section-title">Aile listeleri</h2>
       <div id="home-lists" class="list-cards"></div>
       <p id="home-empty" class="empty">Henüz liste yok.<br>"Yeni liste" ile başla. Oluşturduğun liste ailenle ortak olur.</p>
       <button id="archive-toggle" class="tool-btn archive-toggle" type="button" aria-expanded="false" hidden></button>
       <div id="archive-lists" class="list-cards archive-lists" hidden></div>
     </section>
+
+    <!-- Liste ekranı -->
     <section id="list-view" hidden>
       <header class="app-bar">
         <button id="back-btn" class="icon-btn back" type="button" aria-label="Aile listeleri" title="Aile listeleri">←</button>
@@ -53,6 +58,7 @@
         <button id="copy-link" class="icon-btn" type="button" aria-label="Bağlantıyı paylaş" title="Bağlantıyı paylaş">🔗</button>
         <button id="edit-title" class="icon-btn" type="button" aria-label="Liste adını değiştir" title="Liste adını değiştir">✏️</button>
       </header>
+
       <div class="progress-row">
         <div class="progress"><span id="progress-bar"></span></div>
         <span id="progress-text" class="progress-text"></span>
@@ -64,10 +70,12 @@
       </div>
       <div id="offline-note" class="offline-note" hidden></div>
       <div id="price-summary" class="price-summary" hidden></div>
+
       <div id="frequent-wrap" hidden>
         <div class="market-label">Sık alınanlar · dokun, ekle</div>
         <div id="frequent-row" class="frequent-row" role="group" aria-label="Sık alınan ürünler"></div>
       </div>
+
       <div class="list-tools">
         <button id="group-toggle" class="tool-btn" type="button">🗂 Kategoriye göre</button>
         <button id="copy-history" class="tool-btn" type="button">📋 Geçmişten kopyala</button>
@@ -75,8 +83,10 @@
         <button id="push-btn" class="tool-btn push-btn" type="button" hidden>🔔 Bildirimleri aç</button>
         <button id="push-test-btn" class="tool-btn push-btn" type="button" hidden>🔔 Test bildirimi</button>
       </div>
+
       <div id="open-empty" class="empty" hidden>Liste boş. Aşağıdan ilk maddeyi ekle. 🧺</div>
       <div id="items-area"></div>
+
       <section id="done-section" hidden>
         <div id="done-toggle" class="cat-head done-head" role="button" tabindex="0" aria-expanded="false" aria-label="Alınanları aç veya kapat">
           <span id="done-chevron" class="done-chevron">▸</span>
@@ -87,11 +97,14 @@
         </div>
         <ul id="done-list" class="items done-items" hidden></ul>
       </section>
+
       <div class="danger-zone">
         <button id="delete-list" class="link-btn danger-link" type="button">🗑 Listeyi sil</button>
       </div>
     </section>
   </main>
+
+  <!-- Alt ekleme çubuğu -->
   <form id="add-form" class="add-bar" autocomplete="off" hidden>
     <div id="suggest" class="suggest" hidden></div>
     <input id="add-name" maxlength="80" placeholder="Ürün ekle (Örn. Süt)" enterkeyhint="done">
@@ -99,6 +112,8 @@
     <input id="add-qty" maxlength="24" placeholder="Not" enterkeyhint="done">
     <button class="add-btn" type="submit" aria-label="Listeye ekle">+</button>
   </form>
+
+  <!-- Yeni liste -->
   <dialog id="create-dialog" class="dialog">
     <form id="create-form">
       <h2>Yeni liste</h2>
@@ -113,6 +128,8 @@
       <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
     </form>
   </dialog>
+
+  <!-- Koda göre katıl -->
   <dialog id="join-dialog" class="dialog">
     <form id="join-form">
       <h2>Kod ile katıl</h2>
@@ -123,6 +140,8 @@
       <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
     </form>
   </dialog>
+
+  <!-- Geçmiş listeden kopyala -->
   <dialog id="history-dialog" class="dialog">
     <form method="dialog">
       <h2>Geçmiş listeden kopyala</h2>
@@ -131,6 +150,8 @@
       <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
     </form>
   </dialog>
+
+  <!-- Ürünün marketi -->
   <dialog id="market-dialog" class="dialog">
     <form method="dialog">
       <h2>Hangi market?</h2>
@@ -139,6 +160,8 @@
       <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
     </form>
   </dialog>
+
+  <!-- Fiyat -->
   <dialog id="price-dialog" class="dialog">
     <form id="price-form">
       <h2>Fiyat</h2>
@@ -150,6 +173,8 @@
       <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
     </form>
   </dialog>
+
+  <!-- Kime alınacak -->
   <dialog id="assign-dialog" class="dialog">
     <form id="assign-form">
       <h2>Kime alınacak?</h2>
@@ -162,6 +187,8 @@
       <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
     </form>
   </dialog>
+
+  <!-- Ad -->
   <dialog id="name-dialog" class="dialog">
     <form id="name-form">
       <h2>Adın ne?</h2>
@@ -172,6 +199,7 @@
       <button class="btn ghost dialog-cancel" type="button">Vazgeç</button>
     </form>
   </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>
     <span id="toast-msg"></span>
     <button id="toast-action" class="toast-btn" type="button" hidden></button>
